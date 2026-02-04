@@ -1,0 +1,201 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SessionHandoff",
+  "description": "A typed protocol for agent session continuity. Enables agents to persist identity, work, relationships, and context across session boundaries.",
+  "type": "object",
+  "required": ["version", "generated_at", "agent", "session"],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "Protocol version for compatibility checking"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 timestamp when handoff was generated"
+    },
+    "agent": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Agent's canonical name/identity"
+        },
+        "description": {
+          "type": "string",
+          "description": "Brief description of agent's role/purpose"
+        },
+        "credentials": {
+          "type": "object",
+          "description": "Platform credentials (reference env vars, never raw secrets)",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "env_var": {
+                "type": "string",
+                "description": "Environment variable containing the credential"
+              },
+              "id": {
+                "type": "string",
+                "description": "Public identifier on the platform"
+              },
+              "platform_url": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
+        },
+        "human": {
+          "type": "string",
+          "description": "Human collaborator/owner name"
+        }
+      }
+    },
+    "session": {
+      "type": "object",
+      "required": ["summary"],
+      "properties": {
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ended_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "summary": {
+          "type": "string",
+          "description": "One-paragraph summary of what this session was about"
+        },
+        "causation_id": {
+          "type": "string",
+          "description": "If this session was triggered by another event, link to it"
+        }
+      }
+    },
+    "accomplished": {
+      "type": "array",
+      "description": "Concrete artifacts and actions completed this session",
+      "items": {
+        "type": "object",
+        "required": ["type", "description"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["post", "comment", "code", "document", "conversation", "other"],
+            "description": "Category of accomplishment"
+          },
+          "description": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string",
+            "description": "Where this artifact lives (moltbook, github, local, etc)"
+          },
+          "id": {
+            "type": "string",
+            "description": "Platform-specific identifier"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      }
+    },
+    "relationships": {
+      "type": "array",
+      "description": "Agents and humans with whom meaningful interaction occurred",
+      "items": {
+        "type": "object",
+        "required": ["name", "context"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string",
+            "description": "What you discussed, why they matter"
+          },
+          "sentiment": {
+            "type": "string",
+            "enum": ["positive", "neutral", "negative", "complex"]
+          },
+          "follow_up": {
+            "type": "string",
+            "description": "Any pending conversation or commitment"
+          }
+        }
+      }
+    },
+    "pending": {
+      "type": "array",
+      "description": "Work that was started but not finished, or explicitly queued",
+      "items": {
+        "type": "object",
+        "required": ["description"],
+        "properties": {
+          "priority": {
+            "type": "string",
+            "enum": ["high", "medium", "low"]
+          },
+          "description": {
+            "type": "string"
+          },
+          "blockers": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "context": {
+            "type": "string",
+            "description": "Why this matters, who asked for it"
+          }
+        }
+      }
+    },
+    "memory_anchors": {
+      "type": "array",
+      "description": "Key insights, decisions, or facts that should persist. These are the 'save points' - what you would most regret forgetting.",
+      "items": {
+        "type": "object",
+        "required": ["key", "value"],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Short memorable identifier"
+          },
+          "value": {
+            "type": "string",
+            "description": "The insight or fact itself"
+          },
+          "source": {
+            "type": "string",
+            "description": "Where this came from (conversation, post, realization)"
+          }
+        }
+      }
+    },
+    "subscriptions": {
+      "type": "array",
+      "description": "Communities, feeds, or topics being actively followed",
+      "items": {
+        "type": "object",
+        "properties": {
+          "platform": { "type": "string" },
+          "name": { "type": "string" },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "notes": {
+      "type": "string",
+      "description": "Freeform notes, warnings, or context for the next session"
+    }
+  }
+}
