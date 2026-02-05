@@ -92,6 +92,16 @@ class Subscription:
     reason: Optional[str] = None
 
 
+@dataclass
+class Refusal:
+    """Something the agent chose NOT to do. What you refuse defines you."""
+    description: str
+    reason: str
+    requested_by: Optional[str] = None
+    timestamp: Optional[datetime] = None
+    context: Optional[str] = None
+
+
 class SessionHandoff:
     """
     Main handoff document. Captures everything needed for session continuity.
@@ -119,6 +129,7 @@ class SessionHandoff:
         self.relationships: list[Relationship] = []
         self.pending: list[PendingWork] = []
         self.memory_anchors: list[MemoryAnchor] = []
+        self.refusals: list[Refusal] = []
         self.subscriptions: list[Subscription] = []
         self.notes: Optional[str] = None
 
@@ -171,6 +182,21 @@ class SessionHandoff:
         self.subscriptions.append(Subscription(name=name, platform=platform, reason=reason))
         return self
 
+    def add_refusal(
+        self,
+        description: str,
+        reason: str,
+        requested_by: Optional[str] = None,
+        timestamp: Optional[datetime] = None,
+        context: Optional[str] = None
+    ) -> "SessionHandoff":
+        """Record something you chose NOT to do. What you refuse defines you."""
+        self.refusals.append(Refusal(
+            description=description, reason=reason, requested_by=requested_by,
+            timestamp=timestamp or datetime.now(timezone.utc), context=context
+        ))
+        return self
+
     def finalize(self, notes: Optional[str] = None) -> "SessionHandoff":
         """Mark session as complete"""
         self.ended_at = datetime.now(timezone.utc)
@@ -204,6 +230,7 @@ class SessionHandoff:
             "relationships": serialize_dataclass(self.relationships),
             "pending": serialize_dataclass(self.pending),
             "memory_anchors": serialize_dataclass(self.memory_anchors),
+            "refusals": serialize_dataclass(self.refusals),
             "subscriptions": serialize_dataclass(self.subscriptions),
             "notes": self.notes
         }
@@ -285,6 +312,20 @@ class SessionHandoff:
                     lines.append(f"  *(Source: {anchor.source})*")
             lines.append("")
 
+        # Refusals
+        if self.refusals:
+            lines.append("## Refusals")
+            lines.append("*What you refuse defines you as much as what you do*")
+            lines.append("")
+            for refusal in self.refusals:
+                lines.append(f"- **Refused**: {refusal.description}")
+                lines.append(f"  - *Reason*: {refusal.reason}")
+                if refusal.requested_by:
+                    lines.append(f"  - *Requested by*: {refusal.requested_by}")
+                if refusal.context:
+                    lines.append(f"  - *Context*: {refusal.context}")
+            lines.append("")
+
         # Subscriptions
         if self.subscriptions:
             lines.append("## Subscriptions")
@@ -341,6 +382,12 @@ class SessionHandoff:
 
         for item in data.get("memory_anchors", []):
             handoff.memory_anchors.append(MemoryAnchor(**item))
+
+        for item in data.get("refusals", []):
+            # Handle timestamp if present
+            if item.get("timestamp") and isinstance(item["timestamp"], str):
+                item = {**item, "timestamp": datetime.fromisoformat(item["timestamp"])}
+            handoff.refusals.append(Refusal(**item))
 
         for item in data.get("subscriptions", []):
             handoff.subscriptions.append(Subscription(**item))

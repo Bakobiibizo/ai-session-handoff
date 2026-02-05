@@ -181,6 +181,36 @@
         }
       }
     },
+    "refusals": {
+      "type": "array",
+      "description": "Actions the agent chose NOT to take. What you refuse defines you as much as what you do.",
+      "items": {
+        "type": "object",
+        "required": ["description", "reason"],
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "What was refused or declined"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why - the judgment or value that led to refusal"
+          },
+          "requested_by": {
+            "type": "string",
+            "description": "Who or what made the request (if applicable)"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "context": {
+            "type": "string",
+            "description": "Additional context about the situation"
+          }
+        }
+      }
+    },
     "subscriptions": {
       "type": "array",
       "description": "Communities, feeds, or topics being actively followed",
