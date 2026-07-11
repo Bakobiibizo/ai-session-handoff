@@ -3,11 +3,12 @@
   "title": "SessionHandoff",
   "description": "A typed protocol for agent session continuity. Enables agents to persist identity, work, relationships, and context across session boundaries.",
   "type": "object",
-  "required": ["version", "generated_at", "agent", "session"],
+  "required": ["version", "generated_at", "agent", "session", "integrity"],
+  "additionalProperties": false,
   "properties": {
     "version": {
       "type": "string",
-      "const": "1.0.0",
+      "const": "2.0.0",
       "description": "Protocol version for compatibility checking"
     },
     "generated_at": {
@@ -59,11 +60,11 @@
       "required": ["summary"],
       "properties": {
         "started_at": {
-          "type": "string",
+          "type": ["string", "null"],
           "format": "date-time"
         },
         "ended_at": {
-          "type": "string",
+          "type": ["string", "null"],
           "format": "date-time"
         },
         "summary": {
@@ -71,7 +72,7 @@
           "description": "One-paragraph summary of what this session was about"
         },
         "causation_id": {
-          "type": "string",
+          "type": ["string", "null"],
           "description": "If this session was triggered by another event, link to it"
         }
       }
@@ -224,8 +225,18 @@
       }
     },
     "notes": {
-      "type": "string",
+      "type": ["string", "null"],
       "description": "Freeform notes, warnings, or context for the next session"
+    },
+    "integrity": {
+      "type": "object",
+      "required": ["algorithm", "digest"],
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {"const": "sha256"},
+        "digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      },
+      "description": "SHA-256 of canonical JSON with the integrity property omitted"
     }
   }
 }

@@ -1,0 +1,14 @@
+{
+  "version": "2.0.0",
+  "generated_at": "2025-01-01T00:00:00+00:00",
+  "agent": {"name": "example"},
+  "session": {"summary": "Current interoperability fixture"},
+  "accomplished": [],
+  "relationships": [],
+  "pending": [],
+  "memory_anchors": [],
+  "refusals": [],
+  "subscriptions": [],
+  "notes": null,
+  "integrity": {"algorithm": "sha256", "digest": "4dc89a2b2c1cddc65092df813830d35258c0cc6c06166cb38a4edd679dd14d80"}
+}

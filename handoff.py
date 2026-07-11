@@ -25,8 +25,10 @@ Usage:
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Optional, Literal
+from typing import Optional, Literal, Any
 import json
+import hashlib
+import re
 from pathlib import Path
 
 
@@ -110,7 +112,7 @@ class SessionHandoff:
     re-derived. The moment you chose X over Y, and why - that is irreplaceable.
     """
 
-    VERSION = "1.0.0"
+    VERSION = "2.0.0"
 
     def __init__(
         self,
@@ -216,7 +218,7 @@ class SessionHandoff:
                 return obj.isoformat()
             return obj
 
-        return {
+        document = {
             "version": self.VERSION,
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "agent": serialize_dataclass(self.agent),
@@ -234,6 +236,8 @@ class SessionHandoff:
             "subscriptions": serialize_dataclass(self.subscriptions),
             "notes": self.notes
         }
+        document["integrity"] = integrity_digest(document)
+        return document
 
     def to_json(self, path: Optional[str] = None) -> str:
         """Export to JSON string or file"""
@@ -348,6 +352,9 @@ class SessionHandoff:
     @classmethod
     def from_dict(cls, data: dict) -> "SessionHandoff":
         """Import from dictionary"""
+        if "integrity" in data and not verify_integrity(data):
+            raise ValueError("handoff integrity verification failed")
+        data = migrate(data)
         agent_data = data["agent"]
         credentials = {}
         for platform, cred_data in agent_data.get("credentials", {}).items():
@@ -400,6 +407,74 @@ class SessionHandoff:
         """Import from JSON file"""
         data = json.loads(Path(path).read_text())
         return cls.from_dict(data)
+
+
+SECRET_KEYS = re.compile(r"(?i)(secret|token|password|api[_-]?key|private[_-]?key|authorization)")
+SECRET_VALUES = re.compile(r"(?i)(?:bearer\s+\S+|(?:sk|ghp|github_pat)_[A-Za-z0-9_\-]{12,})")
+
+
+def canonical_json(data: dict) -> bytes:
+    """Canonical representation used by integrity checks and interoperable clients."""
+    unsigned = {k: v for k, v in data.items() if k != "integrity"}
+    return json.dumps(unsigned, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+
+
+def integrity_digest(data: dict) -> dict[str, str]:
+    return {"algorithm": "sha256", "digest": hashlib.sha256(canonical_json(data)).hexdigest()}
+
+
+def verify_integrity(data: dict) -> bool:
+    integrity = data.get("integrity")
+    return bool(integrity and integrity.get("algorithm") == "sha256" and
+                integrity.get("digest") == integrity_digest(data)["digest"])
+
+
+def redact(data: Any) -> Any:
+    """Return a copy with common inline secrets removed. Credential env-var references remain."""
+    if isinstance(data, dict):
+        return {k: ("[REDACTED]" if SECRET_KEYS.search(k) and k != "env_var" else redact(v))
+                for k, v in data.items()}
+    if isinstance(data, list):
+        return [redact(v) for v in data]
+    if isinstance(data, str):
+        return SECRET_VALUES.sub("[REDACTED]", data)
+    return data
+
+
+def migrate(data: dict) -> dict:
+    """Migrate supported protocol documents to the current in-memory format."""
+    version = data.get("version", "1.0.0")
+    if version not in {"1.0.0", "2.0.0"}:
+        raise ValueError(f"unsupported handoff version: {version}")
+    migrated = json.loads(json.dumps(data))
+    if version == "1.0.0":
+        migrated["version"] = "2.0.0"
+        migrated.setdefault("refusals", [])
+    return migrated
+
+
+def merge_documents(*documents: dict) -> dict:
+    """Merge chronological handoffs; later scalar state wins and list records de-duplicate."""
+    if not documents:
+        raise ValueError("at least one document is required")
+    docs = [migrate(d) for d in documents]
+    result = json.loads(json.dumps(docs[0]))
+    list_fields = ("accomplished", "relationships", "pending", "memory_anchors", "refusals", "subscriptions")
+    for doc in docs[1:]:
+        result["agent"] = doc["agent"]
+        result["session"] = doc["session"]
+        result["generated_at"] = doc.get("generated_at", result.get("generated_at"))
+        result["notes"] = doc.get("notes") or result.get("notes")
+        for field_name in list_fields:
+            combined, seen = [], set()
+            for item in result.get(field_name, []) + doc.get(field_name, []):
+                key = json.dumps(item, sort_keys=True, separators=(",", ":"))
+                if key not in seen:
+                    seen.add(key); combined.append(item)
+            result[field_name] = combined
+    result["version"] = "2.0.0"
+    result["integrity"] = integrity_digest(result)
+    return result
 
 
 if __name__ == "__main__":

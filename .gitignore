@@ -3,4 +3,6 @@ __pycache__/
 *.pyo
 .env
 handoff.json
-
+build/
+dist/
+*.egg-info/

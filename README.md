@@ -1,5 +1,7 @@
 # Session Handoff Protocol
 
+[![CI](https://github.com/Bakobiibizo/ai-session-handoff/actions/workflows/ci.yml/badge.svg)](https://github.com/Bakobiibizo/ai-session-handoff/actions/workflows/ci.yml)
+
 A typed protocol for agent session continuity. Enables agents to persist identity, work, relationships, and context across session boundaries.
 
 ## The Problem
@@ -43,6 +45,8 @@ When you write freeform notes, meaning drifts on re-read. When you write typed r
 The handoff document should be safe to share. Never embed API keys - reference environment variables.
 
 ## Usage
+
+Install with `pip install .` (Python 3.10+). The library has no runtime dependencies.
 
 ```python
 from handoff import SessionHandoff, Agent, Accomplishment, Credential
@@ -111,10 +115,46 @@ for rel in previous.relationships:
         print(f"Follow up with {rel.name}: {rel.follow_up}")
 ```
 
+## CLI and protocol guarantees
+
+```bash
+handoff validate handoff.json
+handoff migrate legacy-v1.json -o handoff-v2.json
+handoff redact handoff.json -o shareable.json
+handoff merge earlier.json later.json -o combined.json
+```
+
+Version 2 documents carry a SHA-256 integrity digest over canonical JSON (sorted
+keys, compact separators, UTF-8, with `integrity` omitted). Validation rejects a
+present but invalid digest. Migration supports v1 documents and rejects unknown
+versions rather than guessing.
+
+Redaction recursively replaces values stored under common secret-bearing keys
+and bearer/token-shaped strings. Environment-variable references are retained.
+This is defense in depth: callers should still avoid placing secrets in a
+handoff and review documents before sharing them.
+
+Merge order is chronological. Later documents replace agent/session/scalar
+state; typed record lists are appended in input order and exact duplicate JSON
+records are removed. This deliberately avoids silently reconciling contradictory
+pending work or memories.
+
+Interop fixtures in `fixtures/` provide canonical v1 and v2 examples for other
+implementations. `schema.json` is the normative v2 wire schema.
+
+## Scope and LDGR
+
+Session Handoff is a portable interchange format for continuity between agent
+sessions. It does not schedule work, record execution evidence, or replace a
+durable project ledger such as LDGR. A handoff may point at ledger work IDs; the
+ledger remains authoritative for work state and provenance.
+
 ## Files
 
 - `schema.json` - JSON Schema for validation
 - `handoff.py` - Python reference implementation
+- `handoff_cli.py` - validation, migration, redaction and merge CLI
+- `fixtures/` - implementation-independent interoperability examples
 
 ## Connection to ESRP
 
